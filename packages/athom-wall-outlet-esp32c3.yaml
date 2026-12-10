@@ -1,0 +1,108 @@
+api:
+  encryption:
+    key: !secret api_key
+  # BLE-сканування лише коли є підключення до HA (одноядерний C3 так стабільніший)
+  on_client_connected:
+    - esp32_ble_tracker.start_scan:
+        continuous: true
+  on_client_disconnected:
+    - if:
+        condition:
+          not:
+            api.connected:
+        then:
+          - esp32_ble_tracker.stop_scan:
+
+esp32_ble_tracker:
+  scan_parameters:
+    continuous: false   # стартує з api.on_client_connected
+    active: true
+    interval: 320ms
+    window: 300ms
+
+bluetooth_proxy:
+  active: true
+
+uart:
+  rx_pin: GPIO20
+  baud_rate: 4800
+  data_bits: 8
+  stop_bits: 1
+  parity: EVEN
+
+# Світлодіод кнопки: просто GPIO-вихід, керується реле
+output:
+  - platform: gpio
+    id: led_output
+    pin:
+      number: GPIO6
+      inverted: true
+
+switch:
+  - platform: gpio
+    name: "Switch"
+    id: relay
+    pin: GPIO5
+    restore_mode: ALWAYS_OFF
+    icon: mdi:power-socket-eu
+    on_turn_on:
+      - output.turn_on: led_output
+    on_turn_off:
+      - output.turn_off: led_output
+
+binary_sensor:
+  - platform: gpio
+    id: power_button
+    internal: true
+    pin:
+      number: GPIO3
+      mode: INPUT_PULLUP
+      inverted: true
+    filters:
+      - delayed_on_off: 20ms
+    on_press:
+      - switch.toggle: relay
+
+sensor:
+  - platform: cse7766
+    current:
+      name: "Current"
+      id: current_sensor
+      filters:
+        - throttle_average: ${sensor_update_interval}
+        - lambda: if (x < 0.060) return 0.0; else return x;
+      on_value_range:
+        - above: ${current_limit}
+          then:
+            - switch.turn_off: relay
+    voltage:
+      name: "Voltage"
+      filters:
+        - throttle_average: ${sensor_update_interval}
+    power:
+      name: "Power"
+      id: power_sensor
+      filters:
+        - throttle_average: ${sensor_update_interval}
+        - lambda: if (x < 3.0) return 0.0; else return x;
+    energy:
+      name: "Energy"
+      unit_of_measurement: kWh
+      device_class: energy
+      state_class: total_increasing
+      accuracy_decimals: 3
+      filters:
+        - throttle: ${sensor_update_interval}
+        - multiply: 0.001
+    apparent_power:
+      name: "Apparent Power"
+      filters:
+        - throttle_average: ${sensor_update_interval}
+    reactive_power:
+      name: "Reactive Power"
+      filters:
+        - throttle_average: ${sensor_update_interval}
+    power_factor:
+      name: "Power Factor"
+      filters:
+        - throttle_average: ${sensor_update_interval}
