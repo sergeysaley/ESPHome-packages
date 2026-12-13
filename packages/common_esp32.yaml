@@ -58,7 +58,7 @@ sensor:
     name: "Device Free RAM"
     unit_of_measurement: "kB"
     accuracy_decimals: 0
-    update_interval: 60s
+    update_interval: 120s
     lambda: |-
       return (float) (esp_get_free_heap_size() / 1024.0);
     entity_category: "diagnostic"
@@ -66,7 +66,7 @@ sensor:
     type: seconds
     name: Uptime Sensor
     id: uptime_sensor
-    update_interval: 5s
+    update_interval: 120s
     entity_category: "diagnostic"
   - platform: internal_temperature
     name: "Core Temperature"
